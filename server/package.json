@@ -1,0 +1,48 @@
+{
+  "name": "prolms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "seed:demo": "node src/scripts/seedDemo.js",
+    "repair:cart-indexes": "node src/scripts/repairCartIndexes.js",
+    "lint": "node --check src/server.js && node --check src/app.js && node --check src/config/env.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.3.1",
+    "compression": "^1.7.4",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-mongo-sanitize": "^2.2.0",
+    "express-rate-limit": "^7.3.1",
+    "helmet": "^7.1.0",
+    "hpp": "^0.2.3",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.4.4",
+    "morgan": "^1.10.0",
+    "multer": "^2.2.0",
+    "nanoid": "^5.0.7",
+    "nodemailer": "^6.9.14",
+    "socket.io": "^4.7.5",
+    "swagger-ui-express": "^5.0.1",
+    "winston": "^3.13.0",
+    "xss-clean": "^0.1.4",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4",
+    "supertest": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "allowScripts": {
+    "@scarf/scarf@1.4.0": true
+  }
+}
