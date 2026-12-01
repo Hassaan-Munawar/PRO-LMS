@@ -5,11 +5,14 @@ import { randomUUID } from "node:crypto";
 import { ApiError } from "../utils/apiError.js";
 import { temporaryUploadDirectory } from "../config/mediaStorage.js";
 
-mkdirSync(temporaryUploadDirectory, { recursive: true });
-
 const storage = multer.diskStorage({
   destination(req, file, callback) {
-    callback(null, temporaryUploadDirectory);
+    try {
+      mkdirSync(temporaryUploadDirectory, { recursive: true });
+      callback(null, temporaryUploadDirectory);
+    } catch (error) {
+      callback(error);
+    }
   },
   filename(req, file, callback) {
     const extension = path.extname(file.originalname).toLowerCase();

@@ -33,6 +33,24 @@ import { reviewRouter } from "./routes/review.routes.js";
 import { wishlistRouter } from "./routes/wishlist.routes.js";
 import { sendSuccess } from "./utils/apiResponse.js";
 import { mediaRootDirectory } from "./config/mediaStorage.js";
+import { env } from "./config/env.js";
+
+function normalizeOrigin(origin) {
+  return origin.trim().replace(/\/+$/, "");
+}
+
+function getAllowedOrigins() {
+  const configured = env.CORS_ORIGINS
+    ? env.CORS_ORIGINS.split(",").map(normalizeOrigin).filter(Boolean)
+    : [];
+
+  return new Set([
+    "https://hprolms.vercel.app",
+    "http://localhost:5173",
+    normalizeOrigin(env.CLIENT_URL),
+    ...configured
+  ]);
+}
 
 export function createApp() {
   const app = express();
@@ -40,23 +58,22 @@ export function createApp() {
   app.set("trust proxy", 1);
 
   app.use(helmet());
- const allowedOrigins = [
-    "https://hprolms.vercel.app",
-    "http://localhost:5173"
-];
+  const allowedOrigins = getAllowedOrigins();
 
-app.use(cors({
-    origin: function (origin, callback) {
-        if (!origin || allowedOrigins.includes(origin)) {
-            callback(null, true);
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.has(normalizeOrigin(origin))) {
+          callback(null, true);
         } else {
-            callback(new Error("Not allowed by CORS"));
+          callback(new Error("Not allowed by CORS"));
         }
-    },
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-    credentials: true
-}));
+      },
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+      credentials: true
+    })
+  );
 
   app.use(
     rateLimit({
@@ -88,6 +105,17 @@ app.use(cors({
   if (process.env.NODE_ENV !== "test") {
     app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
   }
+
+  app.get("/", (req, res) => {
+    sendSuccess(res, {
+      message: "PROLMS API is running",
+      data: {
+        service: "prolms-api",
+        health: "/api/v1/health",
+        docs: "/api/v1/docs"
+      }
+    });
+  });
 
   app.get("/api/v1/health", (req, res) => {
     sendSuccess(res, {

@@ -29,4 +29,7 @@ test("All core server services, routes, and app resolve imports without error", 
 
   const app = createApp();
   assert.ok(app);
+
+  const vercelHandlerModule = await import("../api/index.js");
+  assert.equal(typeof vercelHandlerModule.default, "function");
 });

@@ -1,10 +1,14 @@
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
-export const mediaRootDirectory = path.resolve(__dirname, "../../uploads");
+export const mediaRootDirectory = isServerless
+  ? path.join(os.tmpdir(), "prolms-uploads")
+  : path.resolve(__dirname, "../../uploads");
 export const temporaryUploadDirectory = path.join(mediaRootDirectory, ".tmp");
 
 export function normalizeMediaFolder(folder = "prolms") {
