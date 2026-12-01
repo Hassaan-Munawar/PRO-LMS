@@ -117,6 +117,17 @@ export function createApp() {
     });
   });
 
+  // Forward browser visits for client auth routes to the configured frontend URL
+  app.get(["/reset-password", "/verify-email"], (req, res, next) => {
+    const targetUrl = new URL(req.originalUrl, normalizeOrigin(env.CLIENT_URL));
+
+    if (targetUrl.host && targetUrl.host !== req.get("host")) {
+      return res.redirect(302, targetUrl.toString());
+    }
+
+    return next();
+  });
+
   app.get("/api/v1/health", (req, res) => {
     sendSuccess(res, {
       message: "PROLMS API is healthy",

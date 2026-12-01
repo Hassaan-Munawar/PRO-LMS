@@ -30,6 +30,37 @@ test("All core server services, routes, and app resolve imports without error", 
   const app = createApp();
   assert.ok(app);
 
+  const { env } = await import("../src/config/env.js");
+  const { passwordResetEmail } = await import("../src/emails/auth.email.js");
+  const resetEmail = passwordResetEmail({ name: "Alex", token: "testtoken123" });
+  const expectedBase = env.CLIENT_URL.replace(/\/+$/, "");
+  assert.ok(resetEmail.text.includes(`${expectedBase}/reset-password?token=testtoken123`));
+
+  const http = await import("node:http");
+  await new Promise((resolve, reject) => {
+    const mockReq = new http.IncomingMessage({ remoteAddress: "127.0.0.1" });
+    mockReq.method = "GET";
+    mockReq.url = "/reset-password?token=testtoken123";
+    mockReq.headers = { host: "api.example.com" };
+
+    const mockRes = new http.ServerResponse(mockReq);
+    const originalEnd = mockRes.end.bind(mockRes);
+    mockRes.end = (...args) => {
+      try {
+        assert.equal(mockRes.statusCode, 302);
+        assert.equal(
+          mockRes.getHeader("location"),
+          `${expectedBase}/reset-password?token=testtoken123`
+        );
+        resolve();
+      } catch (err) {
+        reject(err);
+      }
+      return originalEnd(...args);
+    };
+    app(mockReq, mockRes, reject);
+  });
+
   const vercelHandlerModule = await import("../api/index.js");
   assert.equal(typeof vercelHandlerModule.default, "function");
 });
