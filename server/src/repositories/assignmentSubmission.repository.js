@@ -9,6 +9,12 @@ export class AssignmentSubmissionRepository {
     return AssignmentSubmission.findOne({ assignment: assignmentId, student: studentId }).populate("assignment");
   }
 
+  findByStudent(studentId) {
+    return AssignmentSubmission.find({ student: studentId })
+      .populate("assignment", "title course maxScore instructions")
+      .sort("-submittedAt");
+  }
+
   findById(id) {
     return AssignmentSubmission.findById(id).populate("assignment student", "title course maxScore name email avatar");
   }

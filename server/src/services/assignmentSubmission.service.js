@@ -72,6 +72,16 @@ export class AssignmentSubmissionService {
     };
   }
 
+  async listForStudent(student) {
+    const submissions = await assignmentSubmissionRepository.findByStudent(student.id);
+    return { submissions };
+  }
+
+  async getMySubmission(student, assignmentId) {
+    const submission = await assignmentSubmissionRepository.findByAssignmentAndStudent(assignmentId, student.id);
+    return { submission };
+  }
+
   async grade(instructor, submissionId, payload) {
     const submission = await assignmentSubmissionRepository.findById(submissionId);
 

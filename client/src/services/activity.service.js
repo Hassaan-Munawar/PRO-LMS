@@ -34,5 +34,25 @@ export const activityService = {
   async submitAssignment(payload) {
     const response = await apiClient.post("/assignment-submissions", payload);
     return response.data.data.submission;
+  },
+
+  async listSubmissions(assignmentId) {
+    const response = await apiClient.get("/assignment-submissions", { params: { assignmentId } });
+    return response.data.data.submissions;
+  },
+
+  async gradeSubmission(submissionId, { score, feedback }) {
+    const response = await apiClient.patch(`/assignment-submissions/${submissionId}/grade`, { score, feedback });
+    return response.data.data.submission;
+  },
+
+  async getMySubmissions() {
+    const response = await apiClient.get("/assignment-submissions/mine");
+    return response.data.data.submissions;
+  },
+
+  async getMySubmission(assignmentId) {
+    const response = await apiClient.get(`/assignment-submissions/my/${assignmentId}`);
+    return response.data.data.submission;
   }
 };

@@ -173,10 +173,13 @@ export function usePayOrder() {
 }
 
 export function useEnroll() {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: commerceService.enroll,
     onSuccess() {
-      toast.success("Enrollment created");
+      queryClient.invalidateQueries({ queryKey: ["enrollments"] });
+      toast.success("Enrollment created! Welcome to the course.");
     },
     onError(error) {
       toast.error(error.message);

@@ -76,7 +76,9 @@ export const listCoursesSchema = z.object({
     category: objectId.optional(),
     level: z.enum(["beginner", "intermediate", "advanced", "all-levels"]).optional(),
     search: z.string().trim().min(1).max(120).optional(),
-    sort: z.enum(["publishedAt", "-publishedAt", "price", "-price", "ratingAverage", "-ratingAverage"]).optional()
+    sort: z.enum(["publishedAt", "-publishedAt", "price", "-price", "ratingAverage", "-ratingAverage"]).optional(),
+    priceType: z.enum(["free", "paid", ""]).optional(),
+    minRating: z.coerce.number().min(0).max(5).optional()
   }),
   params: emptyParams
 });

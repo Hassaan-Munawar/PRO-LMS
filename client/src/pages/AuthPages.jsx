@@ -1,6 +1,6 @@
 import { BadgeCheck, BookOpenCheck, KeyRound, Loader2, LogIn, UserPlus } from "lucide-react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { useForgotPasswordForm, useLoginForm, useRegisterForm, useResetPasswordForm, useVerifyEmail } from "../hooks/useAuth";
+import { getRoleRedirect, useForgotPasswordForm, useLoginForm, useRegisterForm, useResetPasswordForm, useVerifyEmail } from "../hooks/useAuth";
 import { useAuthStore } from "../store/authStore";
 
 function Field({ label, error, children }) {
@@ -35,7 +35,7 @@ export function LoginPage() {
   const { form, mutation } = useLoginForm();
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={getRoleRedirect(user.role)} replace />;
   }
 
   return (
@@ -62,7 +62,7 @@ export function RegisterPage() {
   const { form, mutation } = useRegisterForm();
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={getRoleRedirect(user.role)} replace />;
   }
 
   return (

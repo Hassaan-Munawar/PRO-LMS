@@ -82,10 +82,59 @@ export function useSubmitAssignment() {
     mutationFn: activityService.submitAssignment,
     onSuccess() {
       queryClient.invalidateQueries({ queryKey: ["assignments"] });
-      toast.success("Assignment submitted");
+      queryClient.invalidateQueries({ queryKey: ["my-submissions"] });
+      queryClient.invalidateQueries({ queryKey: ["assignment-submissions"] });
+      toast.success("Assignment submitted successfully");
     },
     onError(error) {
       toast.error(error.message);
     }
+  });
+}
+
+export function useAssignmentSubmissions(assignmentId) {
+  const accessToken = useAuthStore((state) => state.accessToken);
+
+  return useQuery({
+    queryKey: ["assignment-submissions", assignmentId],
+    queryFn: () => activityService.listSubmissions(assignmentId),
+    enabled: Boolean(accessToken && assignmentId)
+  });
+}
+
+export function useGradeAssignment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ submissionId, score, feedback }) =>
+      activityService.gradeSubmission(submissionId, { score, feedback }),
+    onSuccess() {
+      queryClient.invalidateQueries({ queryKey: ["assignment-submissions"] });
+      queryClient.invalidateQueries({ queryKey: ["my-submissions"] });
+      toast.success("Assignment graded successfully");
+    },
+    onError(error) {
+      toast.error(error.message);
+    }
+  });
+}
+
+export function useMyAssignmentSubmissions() {
+  const accessToken = useAuthStore((state) => state.accessToken);
+
+  return useQuery({
+    queryKey: ["my-submissions"],
+    queryFn: () => activityService.getMySubmissions(),
+    enabled: Boolean(accessToken)
+  });
+}
+
+export function useMyAssignmentSubmission(assignmentId) {
+  const accessToken = useAuthStore((state) => state.accessToken);
+
+  return useQuery({
+    queryKey: ["my-submission", assignmentId],
+    queryFn: () => activityService.getMySubmission(assignmentId),
+    enabled: Boolean(accessToken && assignmentId)
   });
 }

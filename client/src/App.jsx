@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { useAuthStore } from "./store/authStore";
 import { useLogout } from "./hooks/useAuth";
+import { useCart } from "./hooks/useCommerce";
 import { connectSocket, disconnectSocket } from "./lib/socket";
 
 const lazyPage = (loader, exportName) => lazy(() => loader().then((module) => ({ default: module[exportName] })));
@@ -33,36 +34,73 @@ const LandingPage = lazyPage(() => import("./pages/LandingPage.jsx"), "LandingPa
 const OrdersPage = lazyPage(() => import("./pages/OrdersPage.jsx"), "OrdersPage");
 
 function getNavigation(user) {
-  const primary = [{ href: "/courses", label: "Explore", icon: Search }];
+  if (!user) {
+    return [{ href: "/courses", label: "Explore Courses", icon: Search }];
+  }
 
-  if (user?.role === "student") {
-    primary.push(
+  if (user.role === "student") {
+    return [
+      { href: "/courses", label: "Explore", icon: Search },
       { href: "/student", label: "My Learning", icon: GraduationCap },
       { href: "/activities", label: "Activities", icon: ClipboardCheck },
       { href: "/discussions", label: "Community", icon: MessagesSquare }
-    );
+    ];
   }
 
-  if (user?.role === "instructor") {
-    primary.push({ href: "/instructor", label: "Teach", icon: BookOpen }, { href: "/discussions", label: "Community", icon: MessagesSquare });
+  if (user.role === "instructor") {
+    return [
+      { href: "/instructor", label: "Studio & Courses", icon: BookOpen },
+      { href: "/discussions", label: "Community Q&A", icon: MessagesSquare },
+      { href: "/courses", label: "Explore Catalog", icon: Search }
+    ];
   }
 
-  if (user?.role === "admin") {
-    primary.push({ href: "/admin", label: "Admin", icon: ShieldCheck }, { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined });
+  if (user.role === "admin") {
+    return [
+      { href: "/admin", label: "Admin Console", icon: ShieldCheck },
+      { href: "/analytics", label: "Platform Analytics", icon: ChartNoAxesCombined },
+      { href: "/courses", label: "Explore Catalog", icon: Search }
+    ];
   }
 
-  return primary;
+  return [{ href: "/courses", label: "Explore", icon: Search }];
 }
 
-const utilityNavigation = [
-  { href: "/wishlist", label: "Wishlist", icon: Heart },
-  { href: "/cart", label: "Cart", icon: ShoppingCart },
-  { href: "/orders", label: "Orders", icon: ReceiptText },
-  { href: "/messages", label: "Messages", icon: MessagesSquare },
-  { href: "/notifications", label: "Notifications", icon: Bell },
-  { href: "/certificates", label: "Certificates", icon: Award },
-  { href: "/settings", label: "Settings", icon: Settings }
-];
+function getUtilityNavigation(user) {
+  if (!user) {
+    return [
+      { href: "/cart", label: "Cart", icon: ShoppingCart, hasBadge: false }
+    ];
+  }
+
+  if (user.role === "student") {
+    return [
+      { href: "/wishlist", label: "Wishlist", icon: Heart },
+      { href: "/cart", label: "Cart", icon: ShoppingCart, hasBadge: true },
+      { href: "/orders", label: "Orders", icon: ReceiptText },
+      { href: "/certificates", label: "Certificates", icon: Award },
+      { href: "/messages", label: "Messages", icon: MessagesSquare },
+      { href: "/notifications", label: "Notifications", icon: Bell },
+      { href: "/settings", label: "Settings", icon: Settings }
+    ];
+  }
+
+  if (user.role === "instructor" || user.role === "admin") {
+    return [
+      { href: "/messages", label: "Messages", icon: MessagesSquare },
+      { href: "/notifications", label: "Notifications", icon: Bell },
+      { href: "/settings", label: "Settings", icon: Settings }
+    ];
+  }
+
+  return [];
+}
+
+const roleBadgeStyles = {
+  admin: "bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-300 dark:border-purple-800",
+  instructor: "bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-300 dark:border-blue-800",
+  student: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+};
 
 function PageFrame({ title, eyebrow, children }) {
   return (
@@ -85,7 +123,7 @@ function EmptyState({ title, body }) {
   );
 }
 
-function NavItem({ item, compact = false, onClick }) {
+function NavItem({ item, compact = false, badge = 0, onClick }) {
   const Icon = item.icon;
 
   return (
@@ -95,11 +133,16 @@ function NavItem({ item, compact = false, onClick }) {
       title={compact ? item.label : undefined}
       className={({ isActive }) =>
         compact
-          ? `inline-flex h-9 w-9 items-center justify-center rounded-md transition ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`
+          ? `relative inline-flex h-9 w-9 items-center justify-center rounded-md transition ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`
           : `inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition ${isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`
       }
     >
       <Icon className="h-4 w-4" />
+      {badge > 0 ? (
+        <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground shadow-sm">
+          {badge > 99 ? "99+" : badge}
+        </span>
+      ) : null}
       {!compact ? item.label : <span className="sr-only">{item.label}</span>}
     </NavLink>
   );
@@ -111,7 +154,10 @@ function Shell() {
   const user = useAuthStore((state) => state.user);
   const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useLogout();
+  const cartQuery = useCart();
   const primaryNavigation = getNavigation(user);
+  const utilityNavigation = getUtilityNavigation(user);
+  const cartCount = cartQuery.data?.cart?.items?.length || 0;
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -151,19 +197,88 @@ function Shell() {
           <nav aria-label="Primary navigation" className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:flex">
             {primaryNavigation.map((item) => <NavItem key={item.href} item={item} />)}
           </nav>
-          <div className="flex shrink-0 items-center gap-1">
-            {user ? <nav aria-label="Account navigation" className="hidden items-center gap-0.5 xl:flex">{utilityNavigation.map((item) => <NavItem key={item.href} item={item} compact />)}</nav> : null}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <nav aria-label="Account navigation" className="hidden items-center gap-0.5 xl:flex">
+              {utilityNavigation.map((item) => (
+                <NavItem
+                  key={item.href}
+                  item={item}
+                  badge={item.hasBadge ? cartCount : 0}
+                  compact
+                />
+              ))}
+            </nav>
             <span className="mx-1 hidden h-5 w-px bg-border xl:block" />
             <button aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground">
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            {user ? <><NavLink to="/profile" className={({ isActive }) => `hidden h-9 items-center gap-2 rounded-md px-2 text-sm font-medium transition sm:inline-flex ${isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary"><UserCircle className="h-4 w-4" /></span><span className="hidden max-w-24 truncate lg:inline">{user.name}</span></NavLink><button aria-label="Sign out" onClick={() => logout.mutate()} disabled={logout.isPending} className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60"><LogOut className="h-4 w-4" /></button></> : <><Link to="/login" className="hidden h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground sm:inline-flex">Sign in</Link><Link to="/register" className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">Get started</Link></>}
+            {user ? (
+              <>
+                <NavLink
+                  to="/profile"
+                  className={({ isActive }) =>
+                    `hidden h-9 items-center gap-2 rounded-md px-2 text-sm font-medium transition sm:inline-flex ${isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"}`
+                  }
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <UserCircle className="h-4 w-4" />
+                  </span>
+                  <span className="hidden max-w-28 truncate lg:inline">{user.name}</span>
+                  <span className={`hidden text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded sm:inline capitalize ${roleBadgeStyles[user.role] || "bg-muted text-muted-foreground"}`}>
+                    {user.role}
+                  </span>
+                </NavLink>
+                <button
+                  aria-label="Sign out"
+                  onClick={() => logout.mutate()}
+                  disabled={logout.isPending}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-60"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="hidden h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground sm:inline-flex">Sign in</Link>
+                <Link to="/register" className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90">Get started</Link>
+              </>
+            )}
             <button aria-label={menuOpen ? "Close navigation" : "Open navigation"} onClick={() => setMenuOpen((current) => !current)} className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground lg:hidden">
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
-        {menuOpen ? <div className="border-t border-border bg-card px-4 py-3 shadow-lg lg:hidden"><nav aria-label="Mobile navigation" className="mx-auto grid max-w-7xl gap-1"><p className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Navigate</p>{primaryNavigation.map((item) => <NavItem key={item.href} item={item} onClick={closeMenu} />)}{user ? <><p className="mt-2 border-t border-border px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Workspace</p>{utilityNavigation.map((item) => <NavItem key={item.href} item={item} onClick={closeMenu} />)}<NavItem item={{ href: "/profile", label: "Profile", icon: UserCircle }} onClick={closeMenu} /></> : null}</nav></div> : null}
+        {menuOpen ? (
+          <div className="border-t border-border bg-card px-4 py-3 shadow-lg lg:hidden">
+            <nav aria-label="Mobile navigation" className="mx-auto grid max-w-7xl gap-1">
+              <p className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Navigate</p>
+              {primaryNavigation.map((item) => <NavItem key={item.href} item={item} onClick={closeMenu} />)}
+              {user ? (
+                <>
+                  <p className="mt-2 border-t border-border px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Workspace</p>
+                  {utilityNavigation.map((item) => (
+                    <NavItem
+                      key={item.href}
+                      item={item}
+                      badge={item.hasBadge ? cartCount : 0}
+                      onClick={closeMenu}
+                    />
+                  ))}
+                  <NavItem item={{ href: "/profile", label: `Profile (${user.role})`, icon: UserCircle }} onClick={closeMenu} />
+                </>
+              ) : (
+                <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
+                  <Link to="/login" onClick={closeMenu} className="flex h-9 items-center justify-center rounded-md border border-border text-sm font-medium">
+                    Sign in
+                  </Link>
+                  <Link to="/register" onClick={closeMenu} className="flex h-9 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">
+                    Get started
+                  </Link>
+                </div>
+              )}
+            </nav>
+          </div>
+        ) : null}
       </header>
       <Suspense fallback={<main className="mx-auto flex min-h-[50vh] w-full max-w-7xl items-center justify-center px-4 text-sm text-muted-foreground">Loading workspace...</main>}>
       <Routes>

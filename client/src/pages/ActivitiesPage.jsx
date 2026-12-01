@@ -1,7 +1,14 @@
-import { ClipboardCheck, FileText, Loader2, Send, Trophy } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, FileText, Loader2, Send, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { useCourseAssignments, useCourseQuizzes, useQuiz, useSubmitAssignment, useSubmitQuiz } from "../hooks/useActivities";
+import {
+  useCourseAssignments,
+  useCourseQuizzes,
+  useMyAssignmentSubmission,
+  useQuiz,
+  useSubmitAssignment,
+  useSubmitQuiz
+} from "../hooks/useActivities";
 import { useEnrollments } from "../hooks/useLearning";
 import { useAuthStore } from "../store/authStore";
 
@@ -86,31 +93,119 @@ function QuizPanel({ quizId }) {
 
 function AssignmentCard({ assignment }) {
   const submitAssignment = useSubmitAssignment();
+  const submissionQuery = useMyAssignmentSubmission(assignment._id);
+  const submission = submissionQuery.data;
   const [body, setBody] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+
+  useEffect(() => {
+    if (submission?.body && !body) {
+      setBody(submission.body);
+    }
+  }, [submission]);
 
   function submit(event) {
     event.preventDefault();
-    submitAssignment.mutate({ assignmentId: assignment._id, body });
+    submitAssignment.mutate({ assignmentId: assignment._id, body }, {
+      onSuccess: () => setIsEditing(false)
+    });
   }
 
+  const isGraded = submission?.status === "graded";
+  const isSubmitted = submission?.status === "submitted";
+
   return (
-    <article className="grid gap-3 rounded-lg border border-border bg-card p-4 shadow-sm">
-      <div>
-        <h2 className="font-semibold">{assignment.title}</h2>
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">{assignment.instructions}</p>
+    <article className="grid gap-3 rounded-lg border border-border bg-card p-5 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold text-foreground">{assignment.title}</h2>
+            {isGraded ? (
+              <span className="rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 px-2.5 py-0.5 text-xs font-semibold">
+                Score: {submission.score} / {assignment.maxScore}
+              </span>
+            ) : isSubmitted ? (
+              <span className="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 px-2.5 py-0.5 text-xs font-semibold">
+                Submitted · Pending Review
+              </span>
+            ) : (
+              <span className="rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 px-2.5 py-0.5 text-xs font-semibold">
+                Max {assignment.maxScore} pts
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{assignment.instructions}</p>
+        </div>
       </div>
-      <form className="grid gap-2" onSubmit={submit}>
-        <textarea
-          className="min-h-24 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none ring-ring focus:ring-2"
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-          placeholder="Write your submission"
-        />
-        <button className="inline-flex h-9 w-fit items-center gap-2 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted disabled:opacity-60" disabled={submitAssignment.isPending || body.trim().length === 0}>
-          {submitAssignment.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          Submit assignment
-        </button>
-      </form>
+
+      {isGraded ? (
+        <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-900 dark:text-emerald-200">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-sm">Instructor Evaluation</span>
+            <span className="text-xs text-emerald-700 dark:text-emerald-400">
+              Graded {submission.gradedAt ? new Date(submission.gradedAt).toLocaleDateString() : ""}
+            </span>
+          </div>
+          {submission.feedback ? (
+            <p className="mt-2 text-sm italic bg-background/60 p-2.5 rounded border border-emerald-500/20 text-foreground">
+              "{submission.feedback}"
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground">Good work on completing this assignment.</p>
+          )}
+          <div className="mt-3 text-xs">
+            <span className="font-medium text-muted-foreground">Your Submission:</span>
+            <p className="mt-1 rounded bg-background/50 p-2 text-foreground font-mono whitespace-pre-wrap">{submission.body}</p>
+          </div>
+        </div>
+      ) : isSubmitted && !isEditing ? (
+        <div className="rounded-md border border-border bg-muted/40 p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">
+              Submitted on {new Date(submission.submittedAt).toLocaleString()}
+            </span>
+            <button
+              onClick={() => {
+                setBody(submission.body);
+                setIsEditing(true);
+              }}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Edit Submission
+            </button>
+          </div>
+          <p className="mt-2 text-sm font-mono whitespace-pre-wrap bg-background p-2.5 rounded border border-border">
+            {submission.body}
+          </p>
+        </div>
+      ) : (
+        <form className="grid gap-3" onSubmit={submit}>
+          <textarea
+            className="min-h-24 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none ring-ring focus:ring-2 font-mono"
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            placeholder="Type your assignment submission or answers here..."
+          />
+          <div className="flex items-center gap-2">
+            <button
+              className="inline-flex h-9 w-fit items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+              disabled={submitAssignment.isPending || body.trim().length === 0}
+            >
+              {submitAssignment.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              {isEditing ? "Update Submission" : "Submit Assignment"}
+            </button>
+            {isEditing ? (
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="inline-flex h-9 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted"
+              >
+                Cancel
+              </button>
+            ) : null}
+          </div>
+        </form>
+      )}
     </article>
   );
 }

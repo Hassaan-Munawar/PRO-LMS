@@ -1,10 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { z } from "zod";
 import { authService } from "../services/auth.service";
 import { useAuthStore } from "../store/authStore";
+
+export function getRoleRedirect(role) {
+  if (role === "admin") return "/admin";
+  if (role === "instructor") return "/instructor";
+  return "/student";
+}
 
 const password = z
   .string()
@@ -36,6 +43,7 @@ const resetPasswordSchema = z.object({
 
 export function useLoginForm() {
   const setSession = useAuthStore((state) => state.setSession);
+  const navigate = useNavigate();
   const form = useForm({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" }
@@ -45,6 +53,7 @@ export function useLoginForm() {
     onSuccess(data) {
       setSession(data);
       toast.success("Signed in successfully");
+      navigate(getRoleRedirect(data.user?.role));
     },
     onError(error) {
       toast.error(error.message);
@@ -56,6 +65,7 @@ export function useLoginForm() {
 
 export function useRegisterForm() {
   const setSession = useAuthStore((state) => state.setSession);
+  const navigate = useNavigate();
   const form = useForm({
     resolver: zodResolver(registerSchema),
     defaultValues: { name: "", email: "", password: "", role: "student" }
@@ -64,7 +74,8 @@ export function useRegisterForm() {
     mutationFn: authService.register,
     onSuccess(data) {
       setSession(data);
-      toast.success("Account created");
+      toast.success("Account created successfully");
+      navigate(getRoleRedirect(data.user?.role));
     },
     onError(error) {
       toast.error(error.message);

@@ -25,6 +25,16 @@ function buildCourseFilters(query) {
     filters.$text = { $search: query.search };
   }
 
+  if (query.priceType === "free") {
+    filters.price = 0;
+  } else if (query.priceType === "paid") {
+    filters.price = { $gt: 0 };
+  }
+
+  if (query.minRating) {
+    filters.ratingAverage = { $gte: Number(query.minRating) };
+  }
+
   return filters;
 }
 

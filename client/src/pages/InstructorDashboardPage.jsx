@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Award,
   BookOpen,
+  CheckCircle2,
   ClipboardCheck,
   FileText,
   Layers,
@@ -10,12 +11,18 @@ import {
   TrendingUp,
   Users
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate } from "react-router-dom";
 import { z } from "zod";
 import { CurriculumBuilder } from "../components/CurriculumBuilder";
-import { useCreateAssignment, useCreateQuiz } from "../hooks/useActivities";
+import {
+  useAssignmentSubmissions,
+  useCourseAssignments,
+  useCreateAssignment,
+  useCreateQuiz,
+  useGradeAssignment
+} from "../hooks/useActivities";
 import { useCategories, useCreateCourse, useMyCourses, useUpdateCourse } from "../hooks/useCatalog";
 import { useAuthStore } from "../store/authStore";
 
@@ -291,7 +298,8 @@ export function InstructorDashboardPage() {
         {[
           { id: "courses", label: `My Courses (${myCourses.length})`, icon: BookOpen },
           { id: "create", label: "Create Course", icon: PlusCircle },
-          { id: "activities", label: "Quizzes & Assignments", icon: ClipboardCheck }
+          { id: "activities", label: "Quizzes & Assignments", icon: ClipboardCheck },
+          { id: "grading", label: "Grading & Submissions", icon: Award }
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -610,6 +618,235 @@ export function InstructorDashboardPage() {
           </form>
         </section>
       ) : null}
+
+      {/* Tab: Submissions & Grading */}
+      {activeTab === "grading" ? (
+        <SubmissionsGradingSection myCourses={myCourses} />
+      ) : null}
     </main>
+  );
+}
+
+function SubmissionsGradingSection({ myCourses }) {
+  const [courseId, setCourseId] = useState(myCourses[0]?._id || "");
+  const assignmentsQuery = useCourseAssignments(courseId);
+  const assignments = assignmentsQuery.data || [];
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
+
+  useEffect(() => {
+    if (assignments.length > 0 && !selectedAssignmentId) {
+      setSelectedAssignmentId(assignments[0]._id);
+    }
+  }, [assignments, selectedAssignmentId]);
+
+  const selectedAssignment = assignments.find((a) => a._id === selectedAssignmentId) || assignments[0];
+  const submissionsQuery = useAssignmentSubmissions(selectedAssignment?._id);
+  const submissions = submissionsQuery.data || [];
+  const gradeMutation = useGradeAssignment();
+
+  const [activeSubmissionId, setActiveSubmissionId] = useState("");
+  const [scoreInput, setScoreInput] = useState(100);
+  const [feedbackInput, setFeedbackInput] = useState("");
+
+  function startGrading(sub) {
+    setActiveSubmissionId(sub._id);
+    setScoreInput(sub.score ?? (selectedAssignment?.maxScore || 100));
+    setFeedbackInput(sub.feedback || "");
+  }
+
+  function handleSaveGrade(e) {
+    e.preventDefault();
+    if (!activeSubmissionId) return;
+    gradeMutation.mutate(
+      {
+        submissionId: activeSubmissionId,
+        score: Number(scoreInput),
+        feedback: feedbackInput.trim()
+      },
+      {
+        onSuccess: () => {
+          setActiveSubmissionId("");
+        }
+      }
+    );
+  }
+
+  return (
+    <section className="grid gap-6">
+      <div className="grid gap-4 sm:grid-cols-2 rounded-lg border border-border bg-card p-4 shadow-sm">
+        <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
+          Select Course
+          <select
+            value={courseId}
+            onChange={(e) => {
+              setCourseId(e.target.value);
+              setSelectedAssignmentId("");
+            }}
+            className="h-10 rounded border border-border bg-background px-3 text-sm text-foreground"
+          >
+            {myCourses.map((c) => (
+              <option key={c._id} value={c._id}>{c.title}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
+          Select Assignment
+          <select
+            value={selectedAssignmentId}
+            onChange={(e) => setSelectedAssignmentId(e.target.value)}
+            disabled={assignments.length === 0}
+            className="h-10 rounded border border-border bg-background px-3 text-sm text-foreground disabled:opacity-50"
+          >
+            {assignments.length === 0 ? (
+              <option>No assignments for this course</option>
+            ) : (
+              assignments.map((a) => (
+                <option key={a._id} value={a._id}>{a.title} (Max {a.maxScore} pts)</option>
+              ))
+            )}
+          </select>
+        </label>
+      </div>
+
+      {selectedAssignment ? (
+        <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <div>
+              <h3 className="font-semibold text-base">{selectedAssignment.title}</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">{selectedAssignment.instructions}</p>
+            </div>
+            <span className="rounded bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+              Max Score: {selectedAssignment.maxScore} pts
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-4">
+            <h4 className="text-sm font-semibold text-muted-foreground">
+              Student Submissions ({submissions.length})
+            </h4>
+
+            {submissionsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading submissions...</p> : null}
+
+            {!submissionsQuery.isLoading && submissions.length === 0 ? (
+              <div className="rounded border border-dashed border-border p-8 text-center text-muted-foreground text-sm">
+                No submissions received for this assignment yet.
+              </div>
+            ) : null}
+
+            {submissions.map((sub) => {
+              const isGradingThis = activeSubmissionId === sub._id;
+              const isGraded = sub.status === "graded";
+
+              return (
+                <article key={sub._id} className="rounded-lg border border-border bg-background p-4 shadow-sm grid gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xs uppercase">
+                        {sub.student?.name?.[0] || "S"}
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold">{sub.student?.name || "Student"}</p>
+                        <p className="text-xs text-muted-foreground">{sub.student?.email}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(sub.submittedAt).toLocaleDateString()}
+                      </span>
+                      {isGraded ? (
+                        <span className="rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 px-2.5 py-0.5 text-xs font-semibold">
+                          Graded: {sub.score} / {selectedAssignment.maxScore}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 px-2.5 py-0.5 text-xs font-semibold">
+                          Needs Grading
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded border border-border/80 bg-muted/30 p-3 text-xs font-mono whitespace-pre-wrap text-foreground">
+                    {sub.body}
+                  </div>
+
+                  {isGraded && !isGradingThis ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded bg-emerald-500/10 p-2.5 text-xs text-emerald-900 dark:text-emerald-200">
+                      <div>
+                        <span className="font-semibold">Instructor Feedback: </span>
+                        <span>{sub.feedback || "No feedback recorded."}</span>
+                      </div>
+                      <button
+                        onClick={() => startGrading(sub)}
+                        className="font-medium underline hover:text-emerald-700"
+                      >
+                        Edit Grade
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {isGradingThis ? (
+                    <form onSubmit={handleSaveGrade} className="rounded-lg border border-primary/30 bg-card p-4 grid gap-3 shadow-sm">
+                      <h5 className="font-semibold text-xs text-primary uppercase tracking-wide">Evaluate Submission</h5>
+                      <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
+                        <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
+                          Score (Max {selectedAssignment.maxScore})
+                          <input
+                            type="number"
+                            min="0"
+                            max={selectedAssignment.maxScore}
+                            value={scoreInput}
+                            onChange={(e) => setScoreInput(e.target.value)}
+                            className="h-9 rounded border border-border bg-background px-3 text-sm font-semibold"
+                            required
+                          />
+                        </label>
+                        <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
+                          Instructor Feedback & Advice
+                          <input
+                            type="text"
+                            value={feedbackInput}
+                            onChange={(e) => setFeedbackInput(e.target.value)}
+                            placeholder="Constructive feedback for the student..."
+                            className="h-9 rounded border border-border bg-background px-3 text-sm"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="submit"
+                          disabled={gradeMutation.isPending}
+                          className="inline-flex h-8 items-center gap-1.5 rounded bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-50"
+                        >
+                          {gradeMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                          Save Evaluation
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveSubmissionId("")}
+                          className="inline-flex h-8 items-center rounded border border-border px-3 text-xs font-medium hover:bg-muted"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : !isGraded ? (
+                    <div>
+                      <button
+                        onClick={() => startGrading(sub)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90"
+                      >
+                        <Award className="h-3.5 w-3.5" /> Grade Submission
+                      </button>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }

@@ -40,3 +40,11 @@ export const gradeAssignmentSubmissionSchema = z.object({
     submissionId: objectId
   })
 });
+
+export const getMySubmissionSchema = z.object({
+  body: emptyBody,
+  query: z.object({}).passthrough(),
+  params: z.object({
+    assignmentId: objectId
+  })
+});

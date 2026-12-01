@@ -36,3 +36,24 @@ export async function gradeAssignmentSubmission(req, res) {
     data: { submission }
   });
 }
+
+export async function getMySubmissions(req, res) {
+  const result = await assignmentSubmissionService.listForStudent(req.user);
+
+  return sendSuccess(res, {
+    message: "Student submissions retrieved successfully",
+    data: result
+  });
+}
+
+export async function getMySubmissionForAssignment(req, res) {
+  const result = await assignmentSubmissionService.getMySubmission(
+    req.user,
+    req.validated.params.assignmentId
+  );
+
+  return sendSuccess(res, {
+    message: "Submission retrieved successfully",
+    data: result
+  });
+}

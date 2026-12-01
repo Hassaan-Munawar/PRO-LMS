@@ -1,4 +1,5 @@
-import "dotenv/config"
+import "dotenv/config";
+import { env } from "../config/env.js";
 import { authService } from "../services/auth.service.js";
 import { sendCreated, sendSuccess } from "../utils/apiResponse.js";
 
