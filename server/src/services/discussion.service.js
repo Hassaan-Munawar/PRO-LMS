@@ -5,6 +5,11 @@ import { emitToCourse } from "../config/socket.js";
 import { notificationService } from "./notification.service.js";
 import { ApiError } from "../utils/apiError.js";
 
+function isCourseInstructor(course, user) {
+  const instructorId = course?.instructor?._id || course?.instructor?.id || course?.instructor;
+  return Boolean(instructorId && String(instructorId) === String(user.id));
+}
+
 async function canAccessCourse(user, courseId) {
   if (user.role === "admin") {
     return true;
@@ -16,7 +21,7 @@ async function canAccessCourse(user, courseId) {
     throw ApiError.notFound("Course not found");
   }
 
-  if (user.role === "instructor" && course.instructor.id === user.id) {
+  if (user.role === "instructor" && isCourseInstructor(course, user)) {
     return true;
   }
 
@@ -56,7 +61,7 @@ export class DiscussionService {
     }
 
     const page = Number(query.page || 1);
-    const limit = Math.min(Number(query.limit || 20), 50);
+    const limit = Math.min(Number(query.limit || 50), 50);
     const [discussions, total] = await Promise.all([
       discussionRepository.findByCourse(query.courseId, { page, limit, search: query.search }),
       discussionRepository.countByCourse(query.courseId, query.search)
@@ -129,7 +134,7 @@ export class DiscussionService {
     }
 
     const course = await courseRepository.findById(discussion.course);
-    const canModerate = user.role === "admin" || (user.role === "instructor" && course?.instructor.id === user.id);
+    const canModerate = user.role === "admin" || (user.role === "instructor" && isCourseInstructor(course, user));
 
     if (!canModerate) {
       throw ApiError.forbidden("Only the course instructor or an admin can moderate discussions");

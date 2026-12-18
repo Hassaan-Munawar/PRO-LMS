@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useCourse } from "../hooks/useCatalog";
 import { useAddToCart, useAddToWishlist, useEnroll } from "../hooks/useCommerce";
 import { useAuthStore } from "../store/authStore";
+import { CourseDiscussionsPanel } from "../components/CourseDiscussionsPanel";
 import { CourseReviews } from "../components/CourseReviews";
 import { useEnrollments } from "../hooks/useLearning";
 
@@ -123,6 +124,15 @@ export function CourseDetailPage() {
           ))}
         </section>
 
+        {hasEnrollment || isInstructorOwner || user?.role === "admin" ? (
+          <CourseDiscussionsPanel
+            courseId={course._id}
+            showSearch
+            canModerate={isInstructorOwner || user?.role === "admin"}
+            heading="Course Discussions"
+          />
+        ) : null}
+
         <CourseReviews courseId={course._id} canReview={canReview} />
       </section>
 
@@ -182,7 +192,7 @@ export function CourseDetailPage() {
                   <ClipboardCheck className="h-3.5 w-3.5" /> Quizzes
                 </Link>
                 <Link
-                  to="/discussions"
+                  to={`/discussions?courseId=${course._id}`}
                   className="inline-flex items-center justify-center gap-1.5 rounded-md border border-border p-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   <MessagesSquare className="h-3.5 w-3.5" /> Q&A Forum

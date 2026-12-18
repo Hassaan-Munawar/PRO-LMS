@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { CourseDiscussionsPanel } from "../components/CourseDiscussionsPanel";
 import { useEnrollments, useLearningProgress } from "../hooks/useLearning";
 import { useAuthStore } from "../store/authStore";
 
@@ -59,6 +60,7 @@ export function LearningPage() {
   });
 
   const selectedLesson = lessons.find((lesson) => lesson._id === selectedLessonId) || lessons[0];
+  const courseId = enrollment?.course?._id || enrollment?.course || "";
   const completedIds = new Set((enrollment?.completedLessons || []).map((entry) => entry.lessonId?._id || entry.lessonId));
   const isCompleted = enrollment?.status === "completed" || enrollment?.progressPercent === 100;
 
@@ -162,7 +164,7 @@ export function LearningPage() {
               <ClipboardCheck className="h-3.5 w-3.5" /> Quizzes & Tasks
             </Link>
             <Link
-              to="/discussions"
+              to={`/discussions?courseId=${courseId}`}
               className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <MessagesSquare className="h-3.5 w-3.5" /> Discussion
@@ -241,6 +243,17 @@ export function LearningPage() {
                 <Bookmark className="h-3.5 w-3.5" />
                 Study Notes ({notes.length})
               </button>
+              <button
+                onClick={() => setActiveTab("discussions")}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition flex items-center gap-1.5 ${
+                  activeTab === "discussions"
+                    ? "bg-primary text-primary-foreground font-semibold"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <MessagesSquare className="h-3.5 w-3.5" />
+                Course Q&amp;A
+              </button>
             </div>
 
             <div className="flex items-center gap-2">
@@ -280,6 +293,13 @@ export function LearningPage() {
                 </div>
               ) : null}
             </div>
+          ) : activeTab === "discussions" ? (
+            <CourseDiscussionsPanel
+              courseId={courseId}
+              lessonId={selectedLesson?._id}
+              showSearch
+              heading="Course Q&A Threads"
+            />
           ) : (
             <div className="grid gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">

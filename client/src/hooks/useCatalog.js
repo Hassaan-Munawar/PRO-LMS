@@ -9,17 +9,19 @@ export function useCategories() {
   });
 }
 
-export function useCourses(filters) {
+export function useCourses(filters, enabled = true) {
   return useQuery({
     queryKey: ["courses", filters],
-    queryFn: () => catalogService.listCourses(filters)
+    queryFn: () => catalogService.listCourses(filters),
+    enabled
   });
 }
 
-export function useMyCourses(filters = {}) {
+export function useMyCourses(filters = {}, enabled = true) {
   return useQuery({
     queryKey: ["my-courses", filters],
-    queryFn: () => catalogService.listMyCourses(filters)
+    queryFn: () => catalogService.listMyCourses(filters),
+    enabled
   });
 }
 
