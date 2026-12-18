@@ -32,6 +32,8 @@ function AuthLayout({ title, subtitle, icon: Icon, children }) {
 
 export function LoginPage() {
   const user = useAuthStore((state) => state.user);
+  const [searchParams] = useSearchParams();
+  const sessionExpired = searchParams.get("expired") === "1";
   const { form, mutation } = useLoginForm();
 
   if (user) {
@@ -40,6 +42,11 @@ export function LoginPage() {
 
   return (
     <AuthLayout title="Sign in" subtitle="Use your PROLMS account to continue learning." icon={LogIn}>
+      {sessionExpired ? (
+        <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-medium text-amber-900 dark:text-amber-200">
+          Your session expired or could not be verified. Please sign in again to continue.
+        </div>
+      ) : null}
       <form className="grid gap-4" onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
         <Field label="Email" error={form.formState.errors.email?.message}>
           <input className="h-10 rounded-md border border-border bg-background px-3 text-sm outline-none ring-ring focus:ring-2" type="email" {...form.register("email")} />

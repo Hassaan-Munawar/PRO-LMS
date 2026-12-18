@@ -90,4 +90,28 @@ test("All core server services, routes, and app resolve imports without error", 
 
   const vercelHandlerModule = await import("../api/index.js");
   assert.equal(typeof vercelHandlerModule.default, "function");
+
+  const { listCourseDiscussionsSchema, createDiscussionSchema } = await import(
+    "../src/validators/discussion.validator.js"
+  );
+  const parsedQuery = listCourseDiscussionsSchema.safeParse({
+    body: {},
+    query: { courseId: "507f1f77bcf86cd799439011", search: "", page: "1", limit: "50" },
+    params: {}
+  });
+  assert.equal(parsedQuery.success, true);
+  assert.equal(parsedQuery.data.query.search, undefined);
+
+  const parsedCreate = createDiscussionSchema.safeParse({
+    body: {
+      courseId: "507f1f77bcf86cd799439011",
+      lessonId: "",
+      title: "Question about lesson 1",
+      body: "Hi"
+    },
+    query: {},
+    params: {}
+  });
+  assert.equal(parsedCreate.success, true);
+  assert.equal(parsedCreate.data.body.lessonId, undefined);
 });

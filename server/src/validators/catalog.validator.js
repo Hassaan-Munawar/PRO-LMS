@@ -75,7 +75,7 @@ export const listCoursesSchema = z.object({
     limit: z.coerce.number().int().positive().max(50).optional(),
     category: objectId.optional(),
     level: z.enum(["beginner", "intermediate", "advanced", "all-levels"]).optional(),
-    search: z.string().trim().min(1).max(120).optional(),
+    search: z.string().trim().max(120).optional().transform((val) => (val ? val : undefined)),
     sort: z.enum(["publishedAt", "-publishedAt", "price", "-price", "ratingAverage", "-ratingAverage"]).optional(),
     priceType: z.enum(["free", "paid", ""]).optional(),
     minRating: z.coerce.number().min(0).max(5).optional()

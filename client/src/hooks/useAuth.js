@@ -130,10 +130,11 @@ export function useChangePassword() {
 
 export function useLogout() {
   const clearSession = useAuthStore((state) => state.clearSession);
+  const refreshToken = useAuthStore((state) => state.refreshToken);
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => authService.logout(),
+    mutationFn: () => authService.logout(refreshToken || undefined),
     onSuccess() {
       clearSession();
       queryClient.clear();

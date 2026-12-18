@@ -1,9 +1,15 @@
 import { apiClient } from "../lib/apiClient";
 
 export const discussionService = {
-  async listByCourse(params) {
+  async listByCourse(params = {}) {
+    const cleanParams = {
+      courseId: params.courseId,
+      page: params.page || 1,
+      limit: params.limit || 50,
+      ...(params.search?.trim() ? { search: params.search.trim() } : {})
+    };
     const response = await apiClient.get("/discussions", {
-      params: { limit: 50, ...params }
+      params: cleanParams
     });
     return {
       discussions: response.data.data.discussions,

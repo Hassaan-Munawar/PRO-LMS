@@ -7,6 +7,7 @@ import { useAuthStore } from "./store/authStore";
 import { useLogout } from "./hooks/useAuth";
 import { useCart } from "./hooks/useCommerce";
 import { useNotifications } from "./hooks/useNotifications";
+import { setAuthExpiredHandler } from "./lib/apiClient";
 import { connectSocket, disconnectSocket } from "./lib/socket";
 
 const lazyPage = (loader, exportName) => lazy(() => loader().then((module) => ({ default: module[exportName] })));
@@ -171,6 +172,16 @@ function Shell() {
     if (item.badgeType === "notifications") return unreadNotificationsCount;
     return 0;
   }
+
+  useEffect(() => {
+    setAuthExpiredHandler(() => {
+      queryClient.clear();
+      if (!window.location.pathname.startsWith("/login")) {
+        navigate("/login?expired=1", { replace: true });
+      }
+    });
+    return () => setAuthExpiredHandler(null);
+  }, [navigate, queryClient]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
