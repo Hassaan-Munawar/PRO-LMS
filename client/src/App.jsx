@@ -1,10 +1,12 @@
 import { Award, Bell, BookOpen, ChartNoAxesCombined, ClipboardCheck, GraduationCap, Heart, LayoutDashboard, LogOut, Menu, MessagesSquare, Moon, ReceiptText, Search, Settings, ShieldCheck, ShoppingCart, Sun, UserCircle, X } from "lucide-react";
-import { Link, Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import { useAuthStore } from "./store/authStore";
 import { useLogout } from "./hooks/useAuth";
 import { useCart } from "./hooks/useCommerce";
+import { useNotifications } from "./hooks/useNotifications";
 import { connectSocket, disconnectSocket } from "./lib/socket";
 
 const lazyPage = (loader, exportName) => lazy(() => loader().then((module) => ({ default: module[exportName] })));
@@ -76,11 +78,11 @@ function getUtilityNavigation(user) {
   if (user.role === "student") {
     return [
       { href: "/wishlist", label: "Wishlist", icon: Heart },
-      { href: "/cart", label: "Cart", icon: ShoppingCart, hasBadge: true },
+      { href: "/cart", label: "Cart", icon: ShoppingCart, badgeType: "cart" },
       { href: "/orders", label: "Orders", icon: ReceiptText },
       { href: "/certificates", label: "Certificates", icon: Award },
       { href: "/messages", label: "Messages", icon: MessagesSquare },
-      { href: "/notifications", label: "Notifications", icon: Bell },
+      { href: "/notifications", label: "Notifications", icon: Bell, badgeType: "notifications" },
       { href: "/settings", label: "Settings", icon: Settings }
     ];
   }
@@ -88,7 +90,7 @@ function getUtilityNavigation(user) {
   if (user.role === "instructor" || user.role === "admin") {
     return [
       { href: "/messages", label: "Messages", icon: MessagesSquare },
-      { href: "/notifications", label: "Notifications", icon: Bell },
+      { href: "/notifications", label: "Notifications", icon: Bell, badgeType: "notifications" },
       { href: "/settings", label: "Settings", icon: Settings }
     ];
   }
@@ -154,10 +156,21 @@ function Shell() {
   const user = useAuthStore((state) => state.user);
   const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useLogout();
+  const queryClient = useQueryClient();
+  const location = useLocation();
+  const navigate = useNavigate();
   const cartQuery = useCart();
+  const unreadNotificationsQuery = useNotifications({ unreadOnly: true, limit: 1 });
   const primaryNavigation = getNavigation(user);
   const utilityNavigation = getUtilityNavigation(user);
   const cartCount = cartQuery.data?.cart?.items?.length || 0;
+  const unreadNotificationsCount = unreadNotificationsQuery.data?.meta?.total || unreadNotificationsQuery.data?.notifications?.length || 0;
+
+  function badgeCountFor(item) {
+    if (item.badgeType === "cart") return cartCount;
+    if (item.badgeType === "notifications") return unreadNotificationsCount;
+    return 0;
+  }
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -167,19 +180,46 @@ function Shell() {
   useEffect(() => {
     if (accessToken) {
       const socket = connectSocket(accessToken);
+
       function handleNotification(notification) {
+        queryClient.invalidateQueries({ queryKey: ["notifications"] });
         toast.info(notification.title || "New notification", {
-          description: notification.message
+          description: notification.body || notification.message,
+          action: notification.actionUrl
+            ? {
+                label: "View",
+                onClick: () => navigate(notification.actionUrl)
+              }
+            : undefined
         });
       }
+
+      function handleMessageNotification(payload) {
+        queryClient.invalidateQueries({ queryKey: ["conversations"] });
+        if (payload?.conversationId) {
+          queryClient.invalidateQueries({ queryKey: ["messages", payload.conversationId] });
+        }
+        if (!location.pathname.startsWith("/messages")) {
+          toast.message(`New message from ${payload?.senderName || "Member"}`, {
+            description: payload?.message?.body,
+            action: {
+              label: "Open",
+              onClick: () => navigate("/messages")
+            }
+          });
+        }
+      }
+
       socket.on("notification:new", handleNotification);
+      socket.on("message:notification", handleMessageNotification);
       return () => {
         socket.off("notification:new", handleNotification);
+        socket.off("message:notification", handleMessageNotification);
       };
     } else {
       disconnectSocket();
     }
-  }, [accessToken]);
+  }, [accessToken, queryClient, navigate, location.pathname]);
 
   function closeMenu() {
     setMenuOpen(false);
@@ -203,7 +243,7 @@ function Shell() {
                 <NavItem
                   key={item.href}
                   item={item}
-                  badge={item.hasBadge ? cartCount : 0}
+                  badge={badgeCountFor(item)}
                   compact
                 />
               ))}
@@ -260,7 +300,7 @@ function Shell() {
                     <NavItem
                       key={item.href}
                       item={item}
-                      badge={item.hasBadge ? cartCount : 0}
+                      badge={badgeCountFor(item)}
                       onClick={closeMenu}
                     />
                   ))}

@@ -1,6 +1,8 @@
 import { courseRepository } from "../repositories/course.repository.js";
 import { discussionRepository } from "../repositories/discussion.repository.js";
 import { enrollmentRepository } from "../repositories/enrollment.repository.js";
+import { emitToCourse } from "../config/socket.js";
+import { notificationService } from "./notification.service.js";
 import { ApiError } from "../utils/apiError.js";
 
 async function canAccessCourse(user, courseId) {
@@ -28,13 +30,24 @@ export class DiscussionService {
       throw ApiError.forbidden("You must be enrolled in this course to start a discussion");
     }
 
-    return discussionRepository.create({
+    const discussion = await discussionRepository.create({
       course: payload.courseId,
       lessonId: payload.lessonId || null,
       author: user.id,
       title: payload.title,
       body: payload.body
     });
+
+    try {
+      emitToCourse(payload.courseId, "discussion:new", {
+        courseId: payload.courseId,
+        discussion
+      });
+    } catch {
+      // Non-blocking socket broadcast
+    }
+
+    return discussion;
   }
 
   async listCourseDiscussions(user, query) {
@@ -81,7 +94,31 @@ export class DiscussionService {
     });
     discussion.lastActivityAt = new Date();
 
-    return discussionRepository.save(discussion);
+    const saved = await discussionRepository.save(discussion);
+
+    try {
+      const courseId = discussion.course.toString();
+      emitToCourse(courseId, "discussion:reply", {
+        courseId,
+        discussionId: discussion.id
+      });
+
+      const authorId = (discussion.author?._id || discussion.author)?.toString();
+      if (authorId && authorId !== String(user.id)) {
+        await notificationService.create({
+          recipient: authorId,
+          actor: user.id,
+          type: "course",
+          title: "New Reply to Your Thread",
+          body: `${user.name || "Someone"} replied to "${discussion.title}".`,
+          actionUrl: "/discussions"
+        });
+      }
+    } catch {
+      // Non-blocking socket broadcast
+    }
+
+    return saved;
   }
 
   async moderate(user, discussionId, payload) {

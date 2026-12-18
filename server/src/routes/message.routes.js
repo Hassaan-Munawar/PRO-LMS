@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   createConversation,
+  listContacts,
   listConversations,
   listMessages,
   sendMessage
@@ -18,6 +19,7 @@ import {
 export const messageRouter = Router();
 
 messageRouter.use(authenticate);
+messageRouter.get("/contacts", asyncHandler(listContacts));
 messageRouter.get("/conversations", validate(listConversationsSchema), asyncHandler(listConversations));
 messageRouter.post("/conversations", validate(createConversationSchema), asyncHandler(createConversation));
 messageRouter.get(

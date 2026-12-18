@@ -5,10 +5,18 @@ test("All core server services, routes, and app resolve imports without error", 
   const { createApp } = await import("../src/app.js");
   assert.equal(typeof createApp, "function");
 
-  const { initSocket, emitToUser, emitToConversation } = await import("../src/config/socket.js");
+  const {
+    initSocket,
+    emitToUser,
+    emitToConversation,
+    emitToCourse,
+    getOnlineUserIds
+  } = await import("../src/config/socket.js");
   assert.equal(typeof initSocket, "function");
   assert.equal(typeof emitToUser, "function");
   assert.equal(typeof emitToConversation, "function");
+  assert.equal(typeof emitToCourse, "function");
+  assert.equal(typeof getOnlineUserIds, "function");
 
   const { reportService } = await import("../src/services/report.service.js");
   assert.equal(typeof reportService.getPlatformReport, "function");

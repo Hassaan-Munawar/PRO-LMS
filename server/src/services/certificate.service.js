@@ -1,6 +1,7 @@
 import { certificateRepository } from "../repositories/certificate.repository.js";
 import { enrollmentRepository } from "../repositories/enrollment.repository.js";
 import { userRepository } from "../repositories/user.repository.js";
+import { notificationService } from "./notification.service.js";
 import { ApiError } from "../utils/apiError.js";
 
 export class CertificateService {
@@ -35,6 +36,18 @@ export class CertificateService {
 
     enrollment.certificateIssuedAt = certificate.issuedAt;
     await enrollmentRepository.save(enrollment);
+
+    try {
+      await notificationService.create({
+        recipient: student.id,
+        type: "certificate",
+        title: "Certificate Issued",
+        body: `Your certificate for "${enrollment.course.title}" (${certificate.certificateNumber}) is ready.`,
+        actionUrl: "/certificates"
+      });
+    } catch {
+      // Non-blocking notification
+    }
 
     return certificate;
   }

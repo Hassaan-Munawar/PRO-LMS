@@ -1,6 +1,7 @@
 import { assignmentRepository } from "../repositories/assignment.repository.js";
 import { assignmentSubmissionRepository } from "../repositories/assignmentSubmission.repository.js";
 import { enrollmentRepository } from "../repositories/enrollment.repository.js";
+import { notificationService } from "./notification.service.js";
 import { ApiError } from "../utils/apiError.js";
 
 function ownsAssignment(assignment, user) {
@@ -105,7 +106,22 @@ export class AssignmentSubmissionService {
     submission.gradedBy = instructor.id;
     submission.gradedAt = new Date();
 
-    return assignmentSubmissionRepository.save(submission);
+    const saved = await assignmentSubmissionRepository.save(submission);
+
+    try {
+      await notificationService.create({
+        recipient: submission.student._id || submission.student,
+        actor: instructor.id,
+        type: "course",
+        title: "Assignment Graded",
+        body: `Your submission for "${assignment.title}" was graded: ${payload.score}/${assignment.maxScore}.`,
+        actionUrl: "/activities"
+      });
+    } catch {
+      // Non-blocking notification
+    }
+
+    return saved;
   }
 }
 

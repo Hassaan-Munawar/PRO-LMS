@@ -1,9 +1,11 @@
 import { Loader2, MessageSquarePlus, MessagesSquare, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCourseDiscussions, useCreateDiscussion, useReplyDiscussion } from "../hooks/useDiscussions";
 import { useEnrollments } from "../hooks/useLearning";
 import { useAuthStore } from "../store/authStore";
+import { getSocket } from "../lib/socket";
 
 function courseIdFromEnrollment(enrollment) {
   return enrollment.course?._id || enrollment.course;
@@ -11,6 +13,7 @@ function courseIdFromEnrollment(enrollment) {
 
 export function DiscussionsPage() {
   const user = useAuthStore((state) => state.user);
+  const queryClient = useQueryClient();
   const enrollmentsQuery = useEnrollments();
   const [courseId, setCourseId] = useState("");
   const [search, setSearch] = useState("");
@@ -28,6 +31,31 @@ export function DiscussionsPage() {
       setCourseId(courseIdFromEnrollment(enrollments[0]));
     }
   }, [courseId, enrollments]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !courseId) return;
+
+    const joinCourseRoom = () => socket.emit("course:join", courseId);
+    joinCourseRoom();
+
+    function handleCourseDiscussionEvent(payload) {
+      if (!payload?.courseId || String(payload.courseId) === String(courseId)) {
+        queryClient.invalidateQueries({ queryKey: ["discussions", courseId] });
+      }
+    }
+
+    socket.on("connect", joinCourseRoom);
+    socket.on("discussion:new", handleCourseDiscussionEvent);
+    socket.on("discussion:reply", handleCourseDiscussionEvent);
+
+    return () => {
+      socket.emit("course:leave", courseId);
+      socket.off("connect", joinCourseRoom);
+      socket.off("discussion:new", handleCourseDiscussionEvent);
+      socket.off("discussion:reply", handleCourseDiscussionEvent);
+    };
+  }, [courseId, queryClient]);
 
   if (!user) {
     return <Navigate to="/login" replace />;

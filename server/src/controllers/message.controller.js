@@ -1,6 +1,15 @@
 import { messageService } from "../services/message.service.js";
 import { sendCreated, sendSuccess } from "../utils/apiResponse.js";
 
+export async function listContacts(req, res) {
+  const contacts = await messageService.listContacts(req.user, req.query.search || "");
+
+  return sendSuccess(res, {
+    message: "Contacts retrieved successfully",
+    data: { contacts }
+  });
+}
+
 export async function createConversation(req, res) {
   const conversation = await messageService.createConversation(req.user, req.validated.body);
 

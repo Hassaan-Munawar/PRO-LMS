@@ -2,8 +2,18 @@ import { Conversation } from "../models/conversation.model.js";
 import { Message } from "../models/message.model.js";
 
 export class MessageRepository {
-  createConversation(payload) {
-    return Conversation.create(payload);
+  async createConversation(payload) {
+    const conversation = await Conversation.create(payload);
+    return conversation.populate("participants", "name avatar role");
+  }
+
+  findDirectConversation(participantIds) {
+    return Conversation.findOne({
+      type: "direct",
+      participants: { $all: participantIds, $size: participantIds.length }
+    })
+      .populate("participants", "name avatar role")
+      .populate("lastMessage");
   }
 
   findConversationById(id) {
@@ -25,8 +35,9 @@ export class MessageRepository {
     return Conversation.countDocuments({ participants: userId });
   }
 
-  createMessage(payload) {
-    return Message.create(payload);
+  async createMessage(payload) {
+    const message = await Message.create(payload);
+    return message.populate("sender", "name avatar role");
   }
 
   findMessages(conversationId, options = {}) {

@@ -2,7 +2,7 @@ import { cartRepository } from "../repositories/cart.repository.js";
 import { enrollmentRepository } from "../repositories/enrollment.repository.js";
 import { orderRepository } from "../repositories/order.repository.js";
 import { couponRepository } from "../repositories/coupon.repository.js";
-import { notificationRepository } from "../repositories/notification.repository.js";
+import { notificationService } from "./notification.service.js";
 import { emailService } from "./email.service.js";
 import { orderReceiptEmailTemplate } from "../templates/email.template.js";
 import { userRepository } from "../repositories/user.repository.js";
@@ -133,16 +133,16 @@ export class CheckoutService {
       })
     );
 
-    // Create confirmation notification
+    // Create & broadcast confirmation notification
     try {
-      await notificationRepository.create({
+      await notificationService.create({
         recipient: order.student,
+        type: "order",
         title: "Enrollment Confirmed",
-        message: `Your order #${order.id || order._id} has been processed successfully. You can now access your new courses!`,
-        type: "enrollment",
-        link: "/student"
+        body: `Your order #${order.id || order._id} has been processed successfully. You can now access your new courses!`,
+        actionUrl: "/student"
       });
-    } catch (err) {
+    } catch {
       // Non-blocking notification
     }
 
