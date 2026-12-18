@@ -39,10 +39,29 @@ test("All core server services, routes, and app resolve imports without error", 
   assert.ok(app);
 
   const { env } = await import("../src/config/env.js");
+  const { resolveFrontendOrigin } = await import("../src/config/origins.js");
   const { passwordResetEmail } = await import("../src/emails/auth.email.js");
   const resetEmail = passwordResetEmail({ name: "Alex", token: "testtoken123" });
   const expectedBase = env.CLIENT_URL.replace(/\/+$/, "");
   assert.ok(resetEmail.text.includes(`${expectedBase}/reset-password?token=testtoken123`));
+
+  const resolvedFromHeader = resolveFrontendOrigin({
+    get(name) {
+      const headers = {
+        host: "api.example.com",
+        origin: "https://hprolms.vercel.app"
+      };
+      return headers[name.toLowerCase()];
+    }
+  });
+  assert.equal(resolvedFromHeader, "https://hprolms.vercel.app");
+
+  const customEmail = passwordResetEmail({
+    name: "Alex",
+    token: "testtoken123",
+    clientUrl: "https://hprolms.vercel.app/"
+  });
+  assert.ok(customEmail.text.includes("https://hprolms.vercel.app/reset-password?token=testtoken123"));
 
   const http = await import("node:http");
   await new Promise((resolve, reject) => {

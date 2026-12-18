@@ -1,28 +1,12 @@
 import { Server as SocketServer } from "socket.io";
 import jwt from "jsonwebtoken";
 import { env } from "./env.js";
+import { getAllowedOrigins, normalizeOrigin } from "./origins.js";
 import { logger } from "../utils/logger.js";
 import { Conversation } from "../models/conversation.model.js";
 
 let io = null;
 const onlineUserSockets = new Map();
-
-function normalizeOrigin(origin) {
-  return String(origin || "").trim().replace(/\/+$/, "");
-}
-
-function getAllowedSocketOrigins() {
-  const configured = env.CORS_ORIGINS
-    ? env.CORS_ORIGINS.split(",").map(normalizeOrigin).filter(Boolean)
-    : [];
-
-  return new Set([
-    "https://hprolms.vercel.app",
-    "http://localhost:5173",
-    normalizeOrigin(env.CLIENT_URL),
-    ...configured
-  ]);
-}
 
 function addOnlineSocket(userId, socketId) {
   const key = String(userId);
@@ -53,7 +37,7 @@ export function getOnlineUserIds() {
 }
 
 export function initSocket(httpServer) {
-  const allowedOrigins = getAllowedSocketOrigins();
+  const allowedOrigins = getAllowedOrigins();
 
   io = new SocketServer(httpServer, {
     cors: {

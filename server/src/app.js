@@ -33,24 +33,7 @@ import { reviewRouter } from "./routes/review.routes.js";
 import { wishlistRouter } from "./routes/wishlist.routes.js";
 import { sendSuccess } from "./utils/apiResponse.js";
 import { mediaRootDirectory } from "./config/mediaStorage.js";
-import { env } from "./config/env.js";
-
-function normalizeOrigin(origin) {
-  return origin.trim().replace(/\/+$/, "");
-}
-
-function getAllowedOrigins() {
-  const configured = env.CORS_ORIGINS
-    ? env.CORS_ORIGINS.split(",").map(normalizeOrigin).filter(Boolean)
-    : [];
-
-  return new Set([
-    "https://hprolms.vercel.app",
-    "http://localhost:5173",
-    normalizeOrigin(env.CLIENT_URL),
-    ...configured
-  ]);
-}
+import { getAllowedOrigins, normalizeOrigin, resolveFrontendOrigin } from "./config/origins.js";
 
 export function createApp() {
   const app = express();
@@ -117,9 +100,10 @@ export function createApp() {
     });
   });
 
-  // Forward browser visits for client auth routes to the configured frontend URL
+  // Forward browser visits for client auth routes to the resolved frontend URL
   app.get(["/reset-password", "/verify-email"], (req, res, next) => {
-    const targetUrl = new URL(req.originalUrl, normalizeOrigin(env.CLIENT_URL));
+    const frontendOrigin = resolveFrontendOrigin(req);
+    const targetUrl = new URL(req.originalUrl, frontendOrigin);
 
     if (targetUrl.host && targetUrl.host !== req.get("host")) {
       return res.redirect(302, targetUrl.toString());

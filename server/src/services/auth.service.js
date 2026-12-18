@@ -40,7 +40,7 @@ function sanitizeUser(user) {
 }
 
 export class AuthService {
-  async register(payload) {
+  async register(payload, clientUrl) {
     const existingUser = await userRepository.findByEmail(payload.email);
 
     if (existingUser) {
@@ -57,7 +57,7 @@ export class AuthService {
     const tokens = await this.issueAuthTokens(user);
     await emailService.send({
       to: user.email,
-      ...verificationEmail({ name: user.name, token: verificationToken.token })
+      ...verificationEmail({ name: user.name, token: verificationToken.token, clientUrl })
     });
 
     return {
@@ -144,7 +144,7 @@ export class AuthService {
     return sanitizeUser(user);
   }
 
-  async requestPasswordReset(email) {
+  async requestPasswordReset(email, clientUrl) {
     const user = await userRepository.findByEmail(email, "+passwordResetToken +passwordResetExpires");
 
     if (!user) {
@@ -157,7 +157,7 @@ export class AuthService {
     await userRepository.save(user);
     await emailService.send({
       to: user.email,
-      ...passwordResetEmail({ name: user.name, token: resetToken.token })
+      ...passwordResetEmail({ name: user.name, token: resetToken.token, clientUrl })
     });
 
     return resetToken.token;

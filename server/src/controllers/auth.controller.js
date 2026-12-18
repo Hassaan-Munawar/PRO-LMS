@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { env } from "../config/env.js";
+import { resolveFrontendOrigin } from "../config/origins.js";
 import { authService } from "../services/auth.service.js";
 import { sendCreated, sendSuccess } from "../utils/apiResponse.js";
 
@@ -19,7 +20,7 @@ function clearRefreshCookie(res) {
 }
 
 export async function register(req, res) {
-  const result = await authService.register(req.validated.body);
+  const result = await authService.register(req.validated.body, resolveFrontendOrigin(req));
   setRefreshCookie(res, result.tokens.refreshToken);
 
   return sendCreated(res, {
@@ -69,7 +70,10 @@ export async function verifyEmail(req, res) {
 }
 
 export async function forgotPassword(req, res) {
-  const resetToken = await authService.requestPasswordReset(req.validated.body.email);
+  const resetToken = await authService.requestPasswordReset(
+    req.validated.body.email,
+    resolveFrontendOrigin(req)
+  );
 
   return sendSuccess(res, {
     message: "If the account exists, password reset instructions have been generated",

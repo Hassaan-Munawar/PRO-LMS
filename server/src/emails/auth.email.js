@@ -1,12 +1,13 @@
 import { env } from "../config/env.js";
+import { normalizeOrigin } from "../config/origins.js";
 import { verificationEmailTemplate, passwordResetEmailTemplate } from "../templates/email.template.js";
 
-function clientBaseUrl() {
-  return (env.CLIENT_URL || "http://localhost:5173").replace(/\/+$/, "");
+function resolveBaseUrl(clientUrl) {
+  return normalizeOrigin(clientUrl || env.CLIENT_URL || "http://localhost:5173");
 }
 
-export function verificationEmail({ name, token }) {
-  const verifyUrl = `${clientBaseUrl()}/verify-email?token=${token}`;
+export function verificationEmail({ name, token, clientUrl }) {
+  const verifyUrl = `${resolveBaseUrl(clientUrl)}/verify-email?token=${token}`;
 
   return {
     subject: "Verify your PROLMS account",
@@ -15,8 +16,8 @@ export function verificationEmail({ name, token }) {
   };
 }
 
-export function passwordResetEmail({ name, token }) {
-  const resetUrl = `${clientBaseUrl()}/reset-password?token=${token}`;
+export function passwordResetEmail({ name, token, clientUrl }) {
+  const resetUrl = `${resolveBaseUrl(clientUrl)}/reset-password?token=${token}`;
 
   return {
     subject: "Reset your PROLMS password",
