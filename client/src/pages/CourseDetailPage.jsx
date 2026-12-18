@@ -1,7 +1,8 @@
-import { Award, BookOpen, CheckCircle2, ClipboardCheck, Heart, Loader2, MessagesSquare, PlayCircle, ShoppingCart, Star, UserCheck } from "lucide-react";
+import { Award, BookOpen, CheckCircle2, ClipboardCheck, Heart, Loader2, MessageCircle, MessagesSquare, PlayCircle, ShoppingCart, Star, UserCheck } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useCourse } from "../hooks/useCatalog";
 import { useAddToCart, useAddToWishlist, useEnroll } from "../hooks/useCommerce";
+import { useCreateConversation } from "../hooks/useMessages";
 import { useAuthStore } from "../store/authStore";
 import { CourseDiscussionsPanel } from "../components/CourseDiscussionsPanel";
 import { CourseReviews } from "../components/CourseReviews";
@@ -29,6 +30,7 @@ export function CourseDetailPage() {
   const addToCart = useAddToCart();
   const addToWishlist = useAddToWishlist();
   const enroll = useEnroll();
+  const createConversation = useCreateConversation();
   const enrollmentsQuery = useEnrollments("", Boolean(user));
   const course = courseQuery.data;
   const needsAuth = !user;
@@ -49,6 +51,19 @@ export function CourseDetailPage() {
         navigate("/cart");
       }
     });
+  }
+
+  function handleMessageInstructor() {
+    const instructorId = course?.instructor?._id || course?.instructor;
+    if (!instructorId) return;
+    createConversation.mutate(
+      { participantIds: [instructorId], course: course._id, type: "direct" },
+      {
+        onSuccess: (conversation) => {
+          navigate(`/messages?conversationId=${conversation._id}`);
+        }
+      }
+    );
   }
 
   if (courseQuery.isLoading) {
@@ -198,6 +213,18 @@ export function CourseDetailPage() {
                   <MessagesSquare className="h-3.5 w-3.5" /> Q&A Forum
                 </Link>
               </div>
+
+              {user?.role === "student" && (course.instructor?._id || course.instructor) ? (
+                <button
+                  type="button"
+                  onClick={handleMessageInstructor}
+                  disabled={createConversation.isPending}
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-background px-3 text-xs font-semibold text-foreground transition hover:bg-muted disabled:opacity-60"
+                >
+                  {createConversation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5 text-primary" />}
+                  Message Instructor
+                </button>
+              ) : null}
             </>
           ) : isInstructorOwner ? (
             <>

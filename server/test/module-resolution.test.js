@@ -114,4 +114,15 @@ test("All core server services, routes, and app resolve imports without error", 
   });
   assert.equal(parsedCreate.success, true);
   assert.equal(parsedCreate.data.body.lessonId, undefined);
+
+  const { messageService } = await import("../src/services/message.service.js");
+  const instructorContacts = await messageService.listContacts({ id: "507f1f77bcf86cd799439011", role: "instructor" });
+  assert.deepEqual(instructorContacts, []);
+  await assert.rejects(
+    () => messageService.createConversation(
+      { id: "507f1f77bcf86cd799439011", role: "instructor" },
+      { participantIds: ["507f1f77bcf86cd799439012"] }
+    ),
+    /Instructors cannot start new conversations/
+  );
 });

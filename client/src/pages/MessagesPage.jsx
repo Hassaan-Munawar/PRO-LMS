@@ -1,6 +1,6 @@
 import { Loader2, MessageCircle, Plus, Search, Send, Wifi, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useContacts,
@@ -64,20 +64,23 @@ function SocketStatusBadge({ status }) {
 export function MessagesPage() {
   const user = useAuthStore((state) => state.user);
   const currentUserId = String(user?._id || user?.id || "");
+  const [searchParams] = useSearchParams();
+  const requestedConversationId = searchParams.get("conversationId") || "";
   const queryClient = useQueryClient();
   const socketStatus = useSocketStatus();
   const onlineUsers = useOnlineUsers();
   const conversationsQuery = useConversations();
   const conversations = conversationsQuery.data?.conversations || [];
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(requestedConversationId);
   const messagesQuery = useMessages(selectedId);
   const sendMessage = useSendMessage();
   const createConversation = useCreateConversation();
   const [body, setBody] = useState("");
   const [typingUser, setTypingUser] = useState("");
+  const canStartChat = user?.role === "student" || user?.role === "admin";
   const [showNewChat, setShowNewChat] = useState(false);
   const [contactSearch, setContactSearch] = useState("");
-  const contactsQuery = useContacts(contactSearch, showNewChat);
+  const contactsQuery = useContacts(contactSearch, showNewChat && canStartChat);
   const typingTimeoutRef = useRef(null);
   const messagesEndRef = useRef(null);
 
@@ -216,21 +219,32 @@ export function MessagesPage() {
         </div>
         <div className="flex items-center gap-2">
           <SocketStatusBadge status={socketStatus} />
-          <button
-            type="button"
-            onClick={() => setShowNewChat(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
-          >
-            <Plus className="h-4 w-4" />
-            New Chat
-          </button>
+          {canStartChat ? (
+            <button
+              type="button"
+              onClick={() => setShowNewChat(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
+            >
+              <Plus className="h-4 w-4" />
+              New Chat
+            </button>
+          ) : null}
         </div>
       </div>
 
-      {showNewChat ? (
+      {showNewChat && canStartChat ? (
         <section className="rounded-lg border border-border bg-card p-4 shadow-sm grid gap-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-semibold text-sm">Start a new conversation</h2>
+            <div>
+              <h2 className="font-semibold text-sm">
+                {user.role === "student" ? "Message an Instructor" : "Start a new conversation"}
+              </h2>
+              {user.role === "student" ? (
+                <p className="text-xs text-muted-foreground">
+                  Choose an instructor from a course you are enrolled in.
+                </p>
+              ) : null}
+            </div>
             <button
               type="button"
               onClick={() => setShowNewChat(false)}
@@ -246,7 +260,7 @@ export function MessagesPage() {
               type="text"
               value={contactSearch}
               onChange={(e) => setContactSearch(e.target.value)}
-              placeholder="Search people by name or email..."
+              placeholder={user.role === "student" ? "Search your course instructors..." : "Search people by name or email..."}
               className="h-9 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm outline-none ring-ring focus:ring-2"
             />
           </label>
@@ -270,7 +284,9 @@ export function MessagesPage() {
                       />
                       <span className="truncate text-sm font-medium text-foreground">{contact.name}</span>
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">{contact.email}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {contact.courses?.length ? contact.courses.join(" · ") : contact.email}
+                    </p>
                   </div>
                   <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">
                     {contact.role}
@@ -279,7 +295,11 @@ export function MessagesPage() {
               );
             })}
             {!contactsQuery.isLoading && (contactsQuery.data || []).length === 0 ? (
-              <p className="text-xs text-muted-foreground col-span-full">No matching contacts found.</p>
+              <p className="text-xs text-muted-foreground col-span-full">
+                {user.role === "student"
+                  ? "No instructors available. Enroll in a course to message its instructor."
+                  : "No matching contacts found."}
+              </p>
             ) : null}
           </div>
         </section>
@@ -296,15 +316,19 @@ export function MessagesPage() {
           {!conversationsQuery.isLoading && conversations.length === 0 ? (
             <div className="p-4 grid gap-2">
               <p className="text-sm leading-6 text-muted-foreground">
-                No conversations yet. Start a direct chat with an instructor or peer.
+                {user.role === "instructor"
+                  ? "No conversations yet. Enrolled students can start a chat with you."
+                  : "No conversations yet. Start a direct chat with your course instructor."}
               </p>
-              <button
-                type="button"
-                onClick={() => setShowNewChat(true)}
-                className="inline-flex h-8 w-fit items-center gap-1 rounded-md border border-border px-2.5 text-xs font-medium hover:bg-muted"
-              >
-                <Plus className="h-3.5 w-3.5" /> Start chat
-              </button>
+              {canStartChat ? (
+                <button
+                  type="button"
+                  onClick={() => setShowNewChat(true)}
+                  className="inline-flex h-8 w-fit items-center gap-1 rounded-md border border-border px-2.5 text-xs font-medium hover:bg-muted"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Start chat
+                </button>
+              ) : null}
             </div>
           ) : null}
           <div className="grid gap-1 p-2">

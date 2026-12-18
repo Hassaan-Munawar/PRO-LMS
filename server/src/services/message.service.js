@@ -1,5 +1,6 @@
 import { messageRepository } from "../repositories/message.repository.js";
 import { userRepository } from "../repositories/user.repository.js";
+import { Enrollment } from "../models/enrollment.model.js";
 import { User } from "../models/user.model.js";
 import { emitToConversation, emitToUser } from "../config/socket.js";
 import { ApiError } from "../utils/apiError.js";
@@ -11,12 +12,49 @@ function isParticipant(conversation, userId) {
   });
 }
 
+async function getEnrolledInstructorCoursesMap(studentId) {
+  const enrollments = await Enrollment.find({
+    student: studentId,
+    status: { $in: ["active", "completed"] }
+  }).populate("course", "title instructor");
+
+  const instructorCourses = new Map();
+
+  for (const enrollment of enrollments) {
+    const course = enrollment.course;
+    const instructorId = course?.instructor?._id || course?.instructor?.id || course?.instructor;
+    if (!instructorId) continue;
+    const key = String(instructorId);
+    const titles = instructorCourses.get(key) || [];
+    if (course.title && !titles.includes(course.title)) {
+      titles.push(course.title);
+    }
+    instructorCourses.set(key, titles);
+  }
+
+  return instructorCourses;
+}
+
 export class MessageService {
   async listContacts(user, search = "") {
+    if (user.role === "instructor") {
+      return [];
+    }
+
     const filter = {
       _id: { $ne: user.id },
       isActive: true
     };
+
+    let instructorCoursesMap = null;
+    if (user.role === "student") {
+      instructorCoursesMap = await getEnrolledInstructorCoursesMap(user.id);
+      const allowedInstructorIds = Array.from(instructorCoursesMap.keys());
+      if (allowedInstructorIds.length === 0) {
+        return [];
+      }
+      filter._id = { $in: allowedInstructorIds };
+    }
 
     if (search.trim()) {
       const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -26,14 +64,43 @@ export class MessageService {
       ];
     }
 
-    return User.find(filter).select("name email avatar role").sort("name").limit(30);
+    const users = await User.find(filter).select("name email avatar role").sort("name").limit(30);
+
+    if (!instructorCoursesMap) {
+      return users;
+    }
+
+    return users.map((u) => ({
+      ...u.toJSON(),
+      courses: instructorCoursesMap.get(String(u._id)) || []
+    }));
   }
 
   async createConversation(user, payload) {
+    if (user.role === "instructor") {
+      throw ApiError.forbidden(
+        "Instructors cannot start new conversations. You can chat with enrolled students who message you."
+      );
+    }
+
     const participantIds = [...new Set([user.id, ...payload.participantIds].map(String))];
 
     if (participantIds.length < 2) {
       throw ApiError.badRequest("Conversation requires at least two participants");
+    }
+
+    if (user.role === "student") {
+      const otherIds = participantIds.filter((id) => id !== String(user.id));
+      if (otherIds.length !== 1) {
+        throw ApiError.forbidden("Students can only start direct conversations with their course instructor");
+      }
+
+      const instructorCoursesMap = await getEnrolledInstructorCoursesMap(user.id);
+      if (!instructorCoursesMap.has(otherIds[0])) {
+        throw ApiError.forbidden(
+          "You can only start conversations with instructors of courses you are enrolled in"
+        );
+      }
     }
 
     const users = await Promise.all(participantIds.map((participantId) => userRepository.findById(participantId)));
